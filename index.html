@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel das Bolinhas</title>
+<meta name="description" content="As rotinas, os números e os relatórios das contas de bolinha e de merge.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="topo" id="topo">
+  <div class="topo-linha">
+    <a class="marca" href="#hoje" aria-label="Painel, ir para Hoje">
+      <svg class="bola" viewBox="0 0 40 40" aria-hidden="true">
+        <ellipse class="orbita" cx="20" cy="22" rx="17" ry="7" fill="none" stroke-width="2"/>
+        <circle class="bola-corpo" cx="20" cy="17" r="8"/>
+      </svg>
+      <span class="marca-nome">Painel</span>
+    </a>
+    <div class="topo-acoes">
+      <button class="botao botao-principal" id="atualizar" type="button">
+        <span class="botao-rotulo">Atualizar métricas</span>
+      </button>
+      <button class="botao botao-icone" id="recarregar" type="button" aria-label="Recarregar os dados" title="Recarregar os dados">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="botao botao-icone" id="ajustes" type="button" aria-label="Ajustes" title="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="frescor" id="frescor" aria-live="polite"></div>
+  <nav class="abas" id="abas" aria-label="Seções">
+    <a href="#hoje" data-aba="hoje">Hoje</a>
+    <a href="#contas" data-aba="contas">Contas</a>
+    <a href="#rotinas" data-aba="rotinas">Rotinas</a>
+    <a href="#relatorios" data-aba="relatorios">Relatórios</a>
+    <a href="#fila" data-aba="fila">Fila</a>
+    <a href="#sugestoes" data-aba="sugestoes">Sugestões <span class="contador" id="contador-sug" hidden></span></a>
+  </nav>
+</div>
+<main class="conteudo" id="conteudo">
+  <p class="vazio">Carregando…</p>
+</main>
+<div class="dica" id="dica" role="tooltip" hidden></div>
+<div class="aviso-rodape" id="aviso" role="status" aria-live="polite" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

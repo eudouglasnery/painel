@@ -1,0 +1,15 @@
+{
+  "name": "Painel das Bolinhas",
+  "short_name": "Painel",
+  "description": "As rotinas, os números e os relatórios das contas de bolinha e de merge.",
+  "start_url": "./#hoje",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1014",
+  "theme_color": "#0e1014",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
