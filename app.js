@@ -1,7 +1,9 @@
 /* Painel das Bolinhas (docs/painel.md no repositório privado). Lê, pela API do GitHub e com a chave guardada só neste
    aparelho, os arquivos que o notebook e a nuvem escrevem em referencias/painel/ do repositório privado:
    dados.json (o notebook, no fim de cada tarefa), nuvem.json (o GitHub Actions, no botão "Atualizar métricas" e a cada
-   3 h) e sugestoes/*.json (o que se escreve aqui; os agentes respondem no mesmo arquivo). */
+   3 h) e sugestoes/*.json (o que se escreve aqui; os agentes respondem no mesmo arquivo). Desde 29/11/2026 (o
+   laboratório, docs/variedade.md): "Aprovar" mostra os protótipos de dados.json (laboratorio), com a prévia
+   (previas/<id>.jpg), e os botões gravam aprovacoes/<id>.json, que o notebook aplica (ferramentas/laboratorio.py). */
 'use strict';
 
 const TZ = 'America/Sao_Paulo';
@@ -13,12 +15,12 @@ const DIR = 'referencias/painel';
 const CONTA_COR = { principal: 'var(--principal)', merges: 'var(--merges)', 'as duas': 'var(--ink-2)' };
 const ETAPAS = {
   producao: 'Produção', merges: 'Merges', desempenho: 'Desempenho', tendencias: 'Pesquisa da semana',
-  melhorias: 'Melhorias', geral: 'Geral',
+  melhorias: 'Melhorias', radar: 'Radar', geral: 'Geral',
 };
 const PARA_TEXTO = {
   producao: 'a produção (os 3 vídeos de bolinha, às 23h)', merges: 'os merges (às 04:30)',
   desempenho: 'o desempenho (às 10:17)', tendencias: 'a pesquisa da semana (domingo)',
-  melhorias: 'as melhorias (quarta)', geral: 'geral (a desempenho atende, às 10:17)',
+  melhorias: 'as melhorias (quarta)', radar: 'o radar (às 22:30)', geral: 'geral (a desempenho atende, às 10:17)',
 };
 const ESTADO_SUG = {
   aberta: ['Aberta', 'info'], pergunta: ['Pergunta para você', 'aviso'], feita: ['Feita', 'ok'],
@@ -27,7 +29,7 @@ const ESTADO_SUG = {
 const REDE = { tiktok: 'TikTok', youtube: 'YouTube' };
 
 const S = {
-  cfg: null, dados: null, nuvem: null, sugestoes: [], contas: [], carregado: null, erro: null,
+  cfg: null, dados: null, nuvem: null, sugestoes: [], aprovacoes: [], previas: {}, contas: [], carregado: null, erro: null,
   aba: 'hoje', conta: 'tt_principal', filtroRel: 'todos', abertos: new Set(), coleta: null,
 };
 
@@ -182,13 +184,14 @@ async function lerArquivo(caminho) {
     throw e;
   }
 }
-async function lerSugestoes() {
+async function lerSugestoes() { return lerPasta('sugestoes'); }
+async function lerPasta(pasta) {
   const [dono, nome] = S.cfg.repo.split('/');
   const r = await gh('/graphql', {
     metodo: 'POST',
     corpo: {
       query: `query($o:String!,$n:String!,$e:String!){repository(owner:$o,name:$n){object(expression:$e){... on Tree{entries{name oid object{... on Blob{text}}}}}}}`,
-      variables: { o: dono, n: nome, e: `main:${DIR}/sugestoes` },
+      variables: { o: dono, n: nome, e: `main:${DIR}/${pasta}` },
     },
   });
   const j = await r.json();
@@ -196,7 +199,7 @@ async function lerSugestoes() {
   const lista = [];
   for (const en of entradas) {
     if (!en.name.endsWith('.json') || !en.object?.text) continue;
-    try { lista.push({ ...JSON.parse(en.object.text), _sha: en.oid, _arquivo: `${DIR}/sugestoes/${en.name}` }); } catch { /* arquivo quebrado */ }
+    try { lista.push({ ...JSON.parse(en.object.text), _sha: en.oid, _arquivo: `${DIR}/${pasta}/${en.name}` }); } catch { /* arquivo quebrado */ }
   }
   return lista;
 }
@@ -221,11 +224,13 @@ async function gravarSugestao(sug, mensagem) {
 async function carregar({ silencioso = false } = {}) {
   document.body.classList.add('ocupado');
   try {
-    const [dados, nuvem, sugestoes] = await Promise.all([
+    const [dados, nuvem, sugestoes, aprovacoes] = await Promise.all([
       lerArquivo(`${DIR}/dados.json`),
       lerArquivo(`${DIR}/nuvem.json`).catch(() => null),
       lerSugestoes().catch(() => S.sugestoes),
+      lerPasta('aprovacoes').catch(() => S.aprovacoes),
     ]);
+    S.aprovacoes = aprovacoes || [];
     S.dados = dados;
     S.nuvem = nuvem;
     S.sugestoes = sugestoes || [];
@@ -478,6 +483,9 @@ function renderFrescor() {
   const c = $('#contador-sug');
   c.hidden = !abertas;
   c.textContent = abertas;
+  const esperando = paraAprovar().filter((p) => !decisaoDe(p.id)).length;
+  const ca = $('#contador-apr');
+  if (ca) { ca.hidden = !esperando; ca.textContent = esperando; }
 }
 function renderBotaoColeta() {
   const b = $('#atualizar');
@@ -549,7 +557,7 @@ function render() {
     main.replaceChildren(h('p', { class: 'vazio' }, S.carregado ? 'O notebook ainda não mandou o primeiro dados.json (ele vai no fim da próxima tarefa).' : 'Carregando…'));
     return;
   }
-  const telas = { hoje: telaHoje, contas: telaContas, rotinas: telaRotinas, relatorios: telaRelatorios, fila: telaFila, sugestoes: telaSugestoes };
+  const telas = { hoje: telaHoje, contas: telaContas, rotinas: telaRotinas, relatorios: telaRelatorios, fila: telaFila, aprovar: telaAprovar, sugestoes: telaSugestoes };
   main.replaceChildren(...(telas[S.aba] || telaHoje)().filter(Boolean));
   requestAnimationFrame(desenharTudo);
 }
@@ -568,6 +576,8 @@ function telaHoje() {
   }
   const perguntas = S.sugestoes.filter((s) => s.estado === 'pergunta');
   for (const p of perguntas) alertas.push({ nivel: 'aviso', texto: `A ${ETAPAS[p.respostas?.at(-1)?.por] || 'tarefa'} respondeu a sua sugestão com uma pergunta.`, ir: 'sugestoes' });
+  const esperando = paraAprovar().filter((p) => !decisaoDe(p.id)).length;
+  if (esperando) alertas.push({ nivel: 'aviso', texto: esperando > 1 ? `${esperando} protótipos do laboratório esperam você aprovar ou reprovar.` : 'Um protótipo do laboratório espera você aprovar ou reprovar.', ir: 'aprovar' });
   const blocoAlertas = alertas.length
     ? h('div', { class: 'lista' }, alertas.map((a) => h('div', { class: `alerta alerta-${a.nivel === 'erro' ? 'erro' : 'aviso'}` },
       h('span', { class: 'marcador' }, icone(a.nivel === 'erro' ? 'erro' : 'aviso')),
@@ -816,7 +826,7 @@ function cartaoRotina(r) {
 // ---------------- Relatórios
 function telaRelatorios() {
   const d = S.dados;
-  const filtros = ['todos', 'desempenho', 'producao', 'merges', 'tendencias', 'melhorias'];
+  const filtros = ['todos', 'desempenho', 'producao', 'merges', 'tendencias', 'melhorias', 'radar'];
   const seletor = h('div', { class: 'seletor', role: 'group', 'aria-label': 'Agente' }, filtros.map((f) =>
     h('button', { type: 'button', class: 'semcor', 'aria-pressed': String(S.filtroRel === f), onclick: () => { S.filtroRel = f; render(); } }, f === 'todos' ? 'Todos' : ETAPAS[f])));
   const passa = (etapa) => S.filtroRel === 'todos' || etapa === S.filtroRel;
@@ -878,6 +888,86 @@ function itemFila(x) {
     x.porque || x.tema ? h('details', null, h('summary', { class: 'sub' }, h('span', { class: 'seta' }, '▸'), ' Por que este vídeo'),
       h('div', { class: 'sub quebra', style: 'margin-top:6px' }, x.tema ? `Tema: ${x.tema}. ` : '', x.porque || ''),
       x.inspiracao?.url ? h('div', { style: 'margin-top:6px' }, h('a', { href: x.inspiracao.url, target: '_blank', rel: 'noopener' }, `A referência: ${x.inspiracao.titulo || x.inspiracao.url}`), x.inspiracao.views ? h('span', { class: 'sub' }, ` (${curto(x.inspiracao.views)})`) : null) : null) : null);
+}
+
+// ---------------- Aprovar (o laboratório, 29/11/2026)
+const ORIGEM_LAB = { referencias: 'das referências', inventado: 'inventado por nós' };
+function paraAprovar() { return (S.dados?.laboratorio || []).filter((p) => p.estado === 'para aprovar'); }
+function decisaoDe(id) { return S.aprovacoes.find((a) => a.id === id) || null; }
+function telaAprovar() {
+  const lab = S.dados.laboratorio || [];
+  const pendentes = lab.filter((p) => p.estado === 'para aprovar');
+  const decididos = lab.filter((p) => p.estado !== 'para aprovar').sort((a, b) => (b.decisao?.quando || '').localeCompare(a.decisao?.quando || ''));
+  return [
+    secao('Para aprovar', null,
+      h('p', { class: 'sub', style: 'margin:0' }, 'Os protótipos do laboratório (a /melhorias, quarta e sábado). O aprovado entra em teste numa das explorações do dia (até 3 vídeos) e a desempenho julga; o reprovado não volta. O comentário vai junto, como as suas palavras. O vídeo inteiro está no Drive, em "00 - PARA APROVAR", pelo número.'),
+      pendentes.length ? h('div', { class: 'lista' }, pendentes.map(cartaoPrototipo)) : h('p', { class: 'vazio' }, 'Nada esperando você agora.')),
+    decididos.length ? secao('Já decididos', null, h('div', { class: 'lista' }, decididos.map(cartaoPrototipo))) : null,
+  ];
+}
+function cartaoPrototipo(p) {
+  const dec = decisaoDe(p.id);
+  const feito = p.estado !== 'para aprovar';
+  const img = h('img', { alt: `Os quadros do protótipo ${p.titulo}`, style: 'width:100%;border-radius:8px;background:#000;min-height:80px;cursor:zoom-in', loading: 'lazy' });
+  if (p.previa) carregarPrevia(p, img);
+  img.addEventListener('click', () => { if (img.src) window.open(img.src, '_blank'); });
+  const txt = h('textarea', { placeholder: 'Comentário (opcional): o que mudar, onde usar, por que não…', style: 'min-height:70px' });
+  const erro = h('p', { class: 'erro-texto', style: 'margin:0', hidden: true });
+  const botoes = () => h('div', { class: 'form-acoes' },
+    h('button', { class: 'botao botao-principal botao-pequeno', onclick: (e) => decidirPrototipo(p, 'aprovado', txt.value, e.target, erro) }, 'Aprovar'),
+    h('button', { class: 'botao botao-pequeno', onclick: (e) => decidirPrototipo(p, 'reprovado', txt.value, e.target, erro) }, 'Reprovar'));
+  let rodape;
+  if (feito) {
+    const d = p.decisao || {};
+    rodape = h('div', { class: 'item-linha' }, chip(d.decisao === 'aprovado' ? 'Aprovado' : 'Reprovado', d.decisao === 'aprovado' ? 'ok' : 'erro'),
+      h('span', { class: 'sub' }, quando(d.quando)), d.comentario ? h('span', { class: 'sub quebra' }, `"${d.comentario}"`) : null,
+      d.decisao === 'aprovado' && p.teste ? h('span', { class: 'sub' }, `· em teste: ${p.teste}`) : null);
+  } else if (dec) {
+    rodape = h('div', { class: 'form' },
+      h('div', { class: 'item-linha' }, chip(dec.decisao === 'aprovado' ? 'Você aprovou' : 'Você reprovou', dec.decisao === 'aprovado' ? 'ok' : 'erro'),
+        h('span', { class: 'sub' }, `${quando(dec.quando)} · a próxima tarefa do notebook aplica`)),
+      dec.comentario ? h('div', { class: 'sub quebra' }, `"${dec.comentario}"`) : null,
+      h('details', null, h('summary', { class: 'sub' }, h('span', { class: 'seta' }, '▸'), ' Mudar a decisão'), h('div', { class: 'form', style: 'margin-top:8px' }, txt, erro, botoes())));
+  } else {
+    rodape = h('div', { class: 'form' }, txt, erro, botoes());
+  }
+  return h('div', { class: 'item' },
+    h('div', { class: 'item-linha' }, chip(ORIGEM_LAB[p.origem] || p.origem, p.origem === 'inventado' ? 'info' : 'neutro', false),
+      p.drive?.n ? h('span', { class: 'sub' }, `Drive ${p.drive.n}`) : null, p.duracao ? h('span', { class: 'sub' }, `${String(p.duracao).replace('.', ',')} s`) : null,
+      h('span', { class: 'sub empurra' }, quando(p.criado, { semHora: true }))),
+    h('div', { class: 'quebra', style: 'font-weight:600' }, p.titulo),
+    h('div', { class: 'quebra' }, p.o_que_muda),
+    p.fonte ? h('div', { class: 'sub quebra' }, `De onde veio: ${p.fonte}`) : null,
+    p.previa ? img : null,
+    p.drive?.arquivo ? h('div', { class: 'sub quebra' }, `O vídeo: Drive, ${p.drive.arquivo}`) : null,
+    rodape);
+}
+async function carregarPrevia(p, img) {
+  if (S.previas[p.id]) { img.src = S.previas[p.id]; return; }
+  try {
+    const r = await gh(`/repos/${S.cfg.repo}/contents/${p.previa}?ref=main`, { aceita: 'application/vnd.github.raw+json' });
+    S.previas[p.id] = URL.createObjectURL(await r.blob());
+    img.src = S.previas[p.id];
+  } catch { img.alt = 'A prévia ainda não chegou ao GitHub (vai no próximo commit do notebook).'; }
+}
+async function decidirPrototipo(p, decisao, comentario, botao, erro) {
+  botao.disabled = true;
+  erro.hidden = true;
+  const corpo = { id: p.id, decisao, comentario: (comentario || '').trim(), quando: isoBrasilia(new Date()), de: 'painel' };
+  try {
+    let sha = decisaoDe(p.id)?._sha;
+    try { const r0 = await gh(`/repos/${S.cfg.repo}/contents/${DIR}/aprovacoes/${p.id}.json?ref=main`); sha = (await r0.json()).sha; } catch { /* ainda não existe */ }
+    const r = await gh(`/repos/${S.cfg.repo}/contents/${DIR}/aprovacoes/${p.id}.json`, {
+      metodo: 'PUT',
+      corpo: { message: `${decisao === 'aprovado' ? 'Aprovado' : 'Reprovado'} no painel: ${p.titulo}`, content: base64(`${JSON.stringify(corpo, null, 1)}\n`), branch: 'main', ...(sha ? { sha } : {}) },
+    });
+    const j = await r.json();
+    S.aprovacoes = [...S.aprovacoes.filter((a) => a.id !== p.id), { ...corpo, _sha: j?.content?.sha, _arquivo: `${DIR}/aprovacoes/${p.id}.json` }];
+    avisar(decisao === 'aprovado' ? 'Aprovado: entra em teste nas próximas produções' : 'Reprovado: não volta');
+    render();
+  } catch (err) {
+    erro.textContent = mensagemErroGravar(err); erro.hidden = false; botao.disabled = false;
+  }
 }
 
 // ---------------- Sugestões
@@ -1055,7 +1145,7 @@ function irPara(aba) {
 }
 function lerHash() {
   const a = location.hash.replace('#', '');
-  S.aba = ['hoje', 'contas', 'rotinas', 'relatorios', 'fila', 'sugestoes'].includes(a) ? a : 'hoje';
+  S.aba = ['hoje', 'contas', 'rotinas', 'relatorios', 'fila', 'aprovar', 'sugestoes'].includes(a) ? a : 'hoje';
 }
 window.addEventListener('hashchange', () => { lerHash(); render(); window.scrollTo({ top: 0 }); });
 let largura = window.innerWidth, timerLargura = null;
