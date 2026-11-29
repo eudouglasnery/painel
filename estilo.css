@@ -109,8 +109,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topo-acoes { display: flex; align-items: center; gap: 6px; }
 .frescor { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
 .frescor b { color: var(--ink-2); font-weight: 600; }
-.abas { display: flex; gap: 2px; overflow-x: auto; margin: 8px -4px 0; scrollbar-width: none; }
-.abas::-webkit-scrollbar { display: none; }
+/* 29/11/2026: as abas quebram em duas linhas no celular; com a rolagem de lado, o "Aprovar" e as "Sugestões" ficavam
+   fora da tela, sem nada que mostrasse que havia mais abas (o usuário não achou o "Aprovar") */
+.abas { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 8px -4px 0; }
 .abas a {
   flex: none;
   padding: 9px 12px 10px;
@@ -144,6 +145,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .botao-texto { border-color: transparent; background: none; color: var(--acc-ink); padding: 0 6px; }
 .botao-texto:hover { background: var(--acc-bg); }
 @media (max-width: 380px) { .botao-principal .botao-rotulo { font-size: 13.5px; } .botao-principal { padding: 0 12px; } }
+@media (max-width: 380px) { .topo-linha { gap: 8px; } .topo-acoes { gap: 4px; } .marca-nome { font-size: 19px; } .botao-icone { width: 36px; } }
 
 /* ------------------------------------------------------------ o conteúdo */
 .conteudo {
