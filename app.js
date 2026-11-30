@@ -20,7 +20,7 @@ const ETAPAS = {
 const PARA_TEXTO = {
   producao: 'a produção (os 3 vídeos de bolinha, às 23h)', merges: 'os merges (às 04:30)',
   desempenho: 'o desempenho (às 10:17)', tendencias: 'a pesquisa da semana (domingo)',
-  melhorias: 'as melhorias (quarta)', radar: 'o radar (às 22:30)', geral: 'geral (a desempenho atende, às 10:17)',
+  melhorias: 'as melhorias (quarta e sábado)', radar: 'o radar (às 22:30)', geral: 'geral (a desempenho atende, às 10:17)',
 };
 const ESTADO_SUG = {
   aberta: ['Aberta', 'info'], pergunta: ['Pergunta para você', 'aviso'], feita: ['Feita', 'ok'],
