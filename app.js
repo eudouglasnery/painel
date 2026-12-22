@@ -12,7 +12,7 @@ const REPO_PADRAO = 'eudouglasnery/dopamineorbit';
 const WORKFLOW = 'painel.yml';
 const DIR = 'referencias/painel';
 
-const CONTA_COR = { principal: 'var(--principal)', merges: 'var(--merges)', 'as duas': 'var(--ink-2)' };
+const CONTA_COR = { principal: 'var(--principal)', merges: 'var(--merges)', studio: 'var(--studio)', 'as duas': 'var(--ink-2)' };
 const ETAPAS = {
   producao: 'Produção', merges: 'Merges', desempenho: 'Desempenho', tendencias: 'Pesquisa da semana',
   melhorias: 'Melhorias', radar: 'Radar', geral: 'Geral',
@@ -71,7 +71,7 @@ function chip(texto, tipo = 'neutro', comIcone = true) {
 function chipConta(conta, texto) {
   return h('span', { class: 'chip chip-conta', cor: CONTA_COR[conta] || 'var(--ink-3)' }, texto || rotuloConta(conta));
 }
-function rotuloConta(c) { return c === 'principal' ? 'Principal' : c === 'merges' ? 'Merges' : c === 'as duas' ? 'As duas' : (c || '—'); }
+function rotuloConta(c) { return c === 'principal' ? 'Principal' : c === 'merges' ? 'Merges' : c === 'studio' ? 'Studio Code' : c === 'as duas' ? 'As duas' : (c || '—'); }
 
 const fmtInt = new Intl.NumberFormat('pt-BR');
 function num(n) { return n == null || isNaN(n) ? '—' : fmtInt.format(Math.round(n)); }
