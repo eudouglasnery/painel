@@ -29,7 +29,7 @@ const ESTADO_SUG = {
 const REDE = { tiktok: 'TikTok', youtube: 'YouTube' };
 
 const S = {
-  cfg: null, dados: null, nuvem: null, sugestoes: [], aprovacoes: [], previas: {}, contas: [], carregado: null, erro: null,
+  cfg: null, dados: null, nuvem: null, sugestoes: [], aprovacoes: [], previas: {}, videos: {}, contas: [], carregado: null, erro: null,
   aba: 'hoje', conta: 'tt_principal', filtroRel: 'todos', abertos: new Set(), coleta: null,
 };
 
@@ -892,6 +892,33 @@ function itemFila(x) {
 
 // ---------------- Aprovar (o laboratório, 29/11/2026)
 const ORIGEM_LAB = { referencias: 'das referências', inventado: 'inventado por nós' };
+const CANAL_LAB = { chef: 'Chef of Physics', studio: 'Studio Code' };
+/* o vídeo do protótipo (25/12/2026): baixa pela API só quando ele toca, e fica guardado enquanto a página está aberta */
+function caixaVideo(p) {
+  const caixa = h('div', { style: 'display:grid;gap:8px' });
+  const mostrar = (url) => {
+    const v = h('video', { src: url, controls: true, playsinline: true, loop: true, style: 'width:100%;max-height:78vh;border-radius:8px;background:#000' });
+    v.setAttribute('playsinline', '');
+    caixa.replaceChildren(v);
+    return v;
+  };
+  if (S.videos[p.id]) { mostrar(S.videos[p.id]); return caixa; }
+  const botao = h('button', { class: 'botao botao-principal', style: 'width:100%' }, `▶ Ver o vídeo${p.video_mb ? ` (${String(p.video_mb).replace('.', ',')} MB)` : ''}`);
+  const erro = h('p', { class: 'erro-texto', style: 'margin:0', hidden: true });
+  botao.addEventListener('click', async () => {
+    botao.disabled = true; botao.textContent = 'Baixando…'; erro.hidden = true;
+    try {
+      const r = await gh(`/repos/${S.cfg.repo}/contents/${p.video_painel}?ref=main`, { aceita: 'application/vnd.github.raw+json' });
+      S.videos[p.id] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }));
+      mostrar(S.videos[p.id]).play().catch(() => {});
+    } catch {
+      erro.textContent = 'O vídeo ainda não chegou ao GitHub (vai no próximo commit do notebook).'; erro.hidden = false;
+      botao.disabled = false; botao.textContent = '▶ Tentar de novo';
+    }
+  });
+  caixa.append(botao, erro);
+  return caixa;
+}
 function paraAprovar() { return (S.dados?.laboratorio || []).filter((p) => p.estado === 'para aprovar'); }
 function decisaoDe(id) { return S.aprovacoes.find((a) => a.id === id) || null; }
 function telaAprovar() {
@@ -900,7 +927,7 @@ function telaAprovar() {
   const decididos = lab.filter((p) => p.estado !== 'para aprovar').sort((a, b) => (b.decisao?.quando || '').localeCompare(a.decisao?.quando || ''));
   return [
     secao('Para aprovar', null,
-      h('p', { class: 'sub', style: 'margin:0' }, 'Os protótipos do laboratório (a /melhorias, quarta e sábado). O aprovado entra em teste numa das explorações do dia (até 3 vídeos) e a desempenho julga; o reprovado não volta. O comentário vai junto, como as suas palavras. O vídeo inteiro está no Drive, em "00 - PARA APROVAR", pelo número.'),
+      h('p', { class: 'sub', style: 'margin:0' }, 'Os protótipos do laboratório (a /melhorias, quarta e sábado). O aprovado entra em teste numa das explorações do dia (até 3 vídeos) e a desempenho julga; o reprovado não volta. O comentário vai junto, como as suas palavras. Toque em "Ver o vídeo" para assistir aqui mesmo.'),
       pendentes.length ? h('div', { class: 'lista' }, pendentes.map(cartaoPrototipo)) : h('p', { class: 'vazio' }, 'Nada esperando você agora.')),
     decididos.length ? secao('Já decididos', null, h('div', { class: 'lista' }, decididos.map(cartaoPrototipo))) : null,
   ];
@@ -932,13 +959,14 @@ function cartaoPrototipo(p) {
     rodape = h('div', { class: 'form' }, txt, erro, botoes());
   }
   return h('div', { class: 'item' },
-    h('div', { class: 'item-linha' }, chip(ORIGEM_LAB[p.origem] || p.origem, p.origem === 'inventado' ? 'info' : 'neutro', false),
+    h('div', { class: 'item-linha' }, chip(CANAL_LAB[p.canal] || CANAL_LAB.chef, p.canal === 'studio' ? 'info' : 'ok', false), chip(ORIGEM_LAB[p.origem] || p.origem, 'neutro', false),
       p.drive?.n ? h('span', { class: 'sub' }, `Drive ${p.drive.n}`) : null, p.duracao ? h('span', { class: 'sub' }, `${String(p.duracao).replace('.', ',')} s`) : null,
       h('span', { class: 'sub empurra' }, quando(p.criado, { semHora: true }))),
     h('div', { class: 'quebra', style: 'font-weight:600' }, p.titulo),
     h('div', { class: 'quebra' }, p.o_que_muda),
     p.fonte ? h('div', { class: 'sub quebra' }, `De onde veio: ${p.fonte}`) : null,
-    p.previa ? img : null,
+    p.video_painel ? caixaVideo(p) : null,
+    p.previa ? (p.video_painel ? h('details', null, h('summary', { class: 'sub' }, h('span', { class: 'seta' }, '▸'), ' Os quadros'), h('div', { style: 'margin-top:8px' }, img)) : img) : null,
     p.drive?.arquivo ? h('div', { class: 'sub quebra' }, `O vídeo: Drive, ${p.drive.arquivo}`) : null,
     rodape);
 }
